@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monitor de Aire IoT</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #070913; color: #f8fafc; font-family: system-ui, sans-serif; padding: 16px; }
+  main { max-width: 700px; margin: 0 auto; }
+  h1 { color: #06b6d4; font-size: 1.4rem; }
+  p.sub { color: #94a3b8; margin: 4px 0 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 14px; }
+  .card span { color: #94a3b8; font-size: .8rem; display: block; margin-bottom: 6px; }
+  .card strong { font-size: 1.25rem; }
+  .ancha { grid-column: 1 / -1; }
+  .bien { color: #10b981; } .mal { color: #ef4444; } .aviso { color: #f59e0b; }
+  .botones { display: flex; gap: 10px; margin-top: 16px; }
+  button { flex: 1; padding: 16px 6px; border: 0; border-radius: 12px; color: #fff; font-weight: 700; font-size: .95rem; }
+  #msg { color: #94a3b8; text-align: center; margin-top: 12px; font-size: .85rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Monitor de Aire IoT</h1>
+  <p class="sub">ESP32 + MQ5 · UNIAJC</p>
+
+  <div class="grid">
+    <div class="card ancha"><span>Gas (MQ5, lectura 0-4095)</span><strong id="gas">--</strong></div>
+    <div class="card ancha"><span>Estado del aire / pulsador</span><strong id="aire">--</strong></div>
+    <div class="card ancha"><span>Conexión ESP32</span><strong id="con">Consultando...</strong></div>
+  </div>
+
+  <div class="botones">
+    <button style="background:#0284c7" onclick="enviar('OK')">Atender alerta</button>
+  </div>
+  <div id="msg">El pulsador físico y este botón hacen lo mismo.</div>
+</main>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+const BASE = "uniajc/airj1997/";
+const el = id => document.getElementById(id);
+let ultimo = 0;
+
+function poner(id, texto, clase) {
+  el(id).textContent = texto;
+  el(id).className = clase || "";
+}
+
+const estados = {
+  CALENTANDO: ["Calentando sensor...", "aviso"],
+  NORMAL: ["Normal", "bien"],
+  ALERTA: ["ALERTA DE GAS", "mal"],
+  ATENDIDA: ["Gas alto, alerta atendida", "aviso"]
+};
+
+const cliente = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
+
+cliente.on("connect", () => {
+  cliente.subscribe([BASE + "gas", BASE + "estado"]);
+  poner("con", "Esperando datos...", "aviso");
+});
+
+cliente.on("message", (topico, mensaje) => {
+  const valor = mensaje.toString();
+  ultimo = Date.now();
+  poner("con", "EN LÍNEA", "bien");
+  if (topico === BASE + "gas") poner("gas", valor);
+  else {
+    const e = estados[valor] || ["--", ""];
+    poner("aire", e[0], e[1]);
+  }
+});
+
+// Si pasan 15 segundos sin datos, la ESP32 se considera desconectada
+setInterval(() => {
+  if (Date.now() - ultimo > 15000) {
+    poner("con", cliente.connected ? "SIN DATOS DE LA ESP32" : "Conectando al broker...", "mal");
+    poner("gas", "--");
+    poner("aire", "--");
+  }
+}, 3000);
+
+function enviar(accion) {
+  if (!cliente.connected) return poner("msg", "Sin conexión con el broker.");
+  cliente.publish(BASE + "comando", accion);
+  poner("msg", "Orden enviada.");
+}
+</script>
+</body>
+</html>
