@@ -28,14 +28,18 @@
 
   <div class="grid">
     <div class="card ancha"><span>Gas (MQ5, lectura 0-4095)</span><strong id="gas">--</strong></div>
-    <div class="card ancha"><span>Estado del aire / pulsador</span><strong id="aire">--</strong></div>
+    <div class="card ancha"><span>Calidad del aire</span><strong id="aire">--</strong></div>
+    <div class="card ancha"><span>Semáforo</span><strong id="luz">--</strong></div>
     <div class="card ancha"><span>Conexión ESP32</span><strong id="con">Consultando...</strong></div>
   </div>
 
   <div class="botones">
-    <button style="background:#0284c7" onclick="enviar('OK')">Atender alerta</button>
+    <button style="background:#0284c7" onclick="enviar('AUTO')">Auto</button>
+    <button style="background:#059669" onclick="enviar('VERDE')">Verde</button>
+    <button style="background:#b45309" onclick="enviar('AMARILLO')">Amarillo</button>
+    <button style="background:#dc2626" onclick="enviar('ROJO')">Rojo</button>
   </div>
-  <div id="msg">El pulsador físico y este botón hacen lo mismo.</div>
+  <div id="msg">En peligro real el semáforo se pone en rojo siempre.</div>
 </main>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
@@ -51,15 +55,16 @@ function poner(id, texto, clase) {
 
 const estados = {
   CALENTANDO: ["Calentando sensor...", "aviso"],
-  NORMAL: ["Normal", "bien"],
-  ALERTA: ["ALERTA DE GAS", "mal"],
-  ATENDIDA: ["Gas alto, alerta atendida", "aviso"]
+  BUENO: ["Aire normal", "bien"],
+  PRECAUCION: ["Precaución", "aviso"],
+  PELIGRO: ["PELIGRO", "mal"]
 };
+const luces = { VERDE: "bien", AMARILLO: "aviso", ROJO: "mal" };
 
 const cliente = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
 
 cliente.on("connect", () => {
-  cliente.subscribe([BASE + "gas", BASE + "estado"]);
+  cliente.subscribe([BASE + "gas", BASE + "estado", BASE + "luz"]);
   poner("con", "Esperando datos...", "aviso");
 });
 
@@ -68,6 +73,7 @@ cliente.on("message", (topico, mensaje) => {
   ultimo = Date.now();
   poner("con", "EN LÍNEA", "bien");
   if (topico === BASE + "gas") poner("gas", valor);
+  else if (topico === BASE + "luz") poner("luz", valor, luces[valor]);
   else {
     const e = estados[valor] || ["--", ""];
     poner("aire", e[0], e[1]);
@@ -80,6 +86,7 @@ setInterval(() => {
     poner("con", cliente.connected ? "SIN DATOS DE LA ESP32" : "Conectando al broker...", "mal");
     poner("gas", "--");
     poner("aire", "--");
+    poner("luz", "--");
   }
 }, 3000);
 
@@ -91,3 +98,4 @@ function enviar(accion) {
 </script>
 </body>
 </html>
+
