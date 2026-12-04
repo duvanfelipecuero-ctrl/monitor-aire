@@ -6,19 +6,37 @@
 <title>Monitor de Aire IoT</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #070913; color: #f8fafc; font-family: system-ui, sans-serif; padding: 16px; }
-  main { max-width: 700px; margin: 0 auto; }
-  h1 { color: #06b6d4; font-size: 1.4rem; }
-  p.sub { color: #94a3b8; margin: 4px 0 16px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .card { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 14px; }
-  .card span { color: #94a3b8; font-size: .8rem; display: block; margin-bottom: 6px; }
-  .card strong { font-size: 1.25rem; }
-  .ancha { grid-column: 1 / -1; }
-  .bien { color: #10b981; } .mal { color: #ef4444; } .aviso { color: #f59e0b; }
-  .botones { display: flex; gap: 10px; margin-top: 16px; }
-  button { flex: 1; padding: 16px 6px; border: 0; border-radius: 12px; color: #fff; font-weight: 700; font-size: .95rem; }
-  #msg { color: #94a3b8; text-align: center; margin-top: 12px; font-size: .85rem; }
+  body { min-height: 100vh; background: #04060f; color: #e8f4ff; font-family: system-ui, sans-serif; padding: 18px 16px;
+    background-image: radial-gradient(circle at 50% 0, #0b2a4a 0, transparent 60%),
+      linear-gradient(#0ff1 1px, transparent 1px), linear-gradient(90deg, #0ff1 1px, transparent 1px);
+    background-size: 100% 100%, 34px 34px, 34px 34px; --c: #22d3ee; }
+  body[data-luz="VERDE"] { --c: #2dffa0; } body[data-luz="AMARILLO"] { --c: #ffc53d; } body[data-luz="ROJO"] { --c: #ff3b5c; }
+  main { max-width: 520px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 1.35rem; letter-spacing: 3px; text-transform: uppercase; color: #7df3ff; text-shadow: 0 0 14px #22d3ee; }
+  p.sub { text-align: center; color: #7f9bb8; font-size: .8rem; letter-spacing: 2px; margin: 6px 0 16px; }
+  .card { background: #0a1226cc; border: 1px solid #22d3ee33; border-radius: 20px; padding: 16px; margin-bottom: 12px; text-align: center;
+    box-shadow: 0 0 24px #22d3ee14, inset 0 0 24px #22d3ee0a; }
+  .card > span { display: block; color: #7f9bb8; font-size: .7rem; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; }
+  .card strong { font-size: 1.15rem; letter-spacing: 1px; }
+  .medidor { position: relative; width: 230px; margin: 0 auto; }
+  .medidor svg { width: 100%; display: block; overflow: visible; transform: rotate(135deg); }
+  .medidor circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+  #arco { stroke: var(--c); stroke-dasharray: 0 999; filter: drop-shadow(0 0 3px var(--c)); transition: stroke-dasharray .8s, stroke .4s; }
+  .centro { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .centro #gas { font-size: 3rem; font-variant-numeric: tabular-nums; text-shadow: 0 0 18px var(--c); }
+  .centro small { color: #7f9bb8; letter-spacing: 3px; font-size: .65rem; }
+  .semaforo { display: flex; justify-content: center; gap: 22px; margin: 8px 0 10px; }
+  .foco { width: 58px; height: 58px; border-radius: 50%; background: var(--f); opacity: .13; border: 3px solid #fff3; transition: .3s; }
+  body[data-luz="VERDE"] .v, body[data-luz="AMARILLO"] .a, body[data-luz="ROJO"] .r { opacity: 1; box-shadow: 0 0 18px var(--f), 0 0 46px var(--f); }
+  .fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .bien { color: #2dffa0; } .mal { color: #ff3b5c; } .aviso { color: #ffc53d; }
+  .botones { display: flex; gap: 8px; margin-top: 6px; }
+  button { flex: 1; padding: 15px 2px; border-radius: 14px; border: 1px solid var(--b); background: #0a1226; color: var(--b);
+    font-weight: 700; font-size: .75rem; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; box-shadow: 0 0 12px -2px var(--b); }
+  button:active { background: var(--b); color: #04060f; transform: scale(.96); }
+  button:disabled { cursor: not-allowed; box-shadow: none; }
+  #permiso { margin-bottom: 6px; }
+  #msg { color: #7f9bb8; text-align: center; margin-top: 12px; font-size: .8rem; }
 </style>
 </head>
 <body>
@@ -26,18 +44,35 @@
   <h1>Monitor de Aire IoT</h1>
   <p class="sub">ESP32 + MQ5 · UNIAJC</p>
 
-  <div class="grid">
-    <div class="card ancha"><span>Gas (MQ5, lectura 0-4095)</span><strong id="gas">--</strong></div>
-    <div class="card ancha"><span>Calidad del aire</span><strong id="aire">--</strong></div>
-    <div class="card ancha"><span>Semáforo</span><strong id="luz">--</strong></div>
-    <div class="card ancha"><span>Conexión ESP32</span><strong id="con">Consultando...</strong></div>
+  <div class="card">
+    <span>Sensor de gas MQ5</span>
+    <div class="medidor">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" stroke="#ffffff12" stroke-dasharray="245 999"/>
+        <circle id="arco" cx="60" cy="60" r="52"/>
+      </svg>
+      <div class="centro"><strong id="gas">--</strong><small>LECTURA 0-4095</small></div>
+    </div>
+    <strong id="aire">--</strong>
   </div>
 
+  <div class="card">
+    <span>Semáforo</span>
+    <div class="semaforo">
+      <div class="foco r" style="--f:#ff3b5c"></div>
+      <div class="foco a" style="--f:#ffc53d"></div>
+      <div class="foco v" style="--f:#2dffa0"></div>
+    </div>
+    <strong id="luz">--</strong>
+  </div>
+
+  <div class="card"><span>Conexión ESP32</span><strong id="con">Consultando...</strong></div>
+
   <div class="botones">
-    <button style="background:#0284c7" onclick="enviar('AUTO')">Auto</button>
-    <button style="background:#059669" onclick="enviar('VERDE')">Verde</button>
-    <button style="background:#b45309" onclick="enviar('AMARILLO')">Amarillo</button>
-    <button style="background:#dc2626" onclick="enviar('ROJO')">Rojo</button>
+    <button style="--b:#22d3ee" onclick="enviar('AUTO')">Auto</button>
+    <button style="--b:#2dffa0" onclick="enviar('VERDE')">Verde</button>
+    <button style="--b:#ffc53d" onclick="enviar('AMARILLO')">Amarillo</button>
+    <button style="--b:#ff3b5c" onclick="enviar('ROJO')">Rojo</button>
   </div>
   <div id="msg">En peligro real el semáforo se pone en rojo siempre.</div>
 </main>
@@ -47,6 +82,7 @@
 const BASE = "uniajc/airj1997/";
 const el = id => document.getElementById(id);
 let ultimo = 0;
+let publico = true;   // lo decide el panel local
 
 function poner(id, texto, clase) {
   el(id).textContent = texto;
@@ -64,12 +100,14 @@ const luces = { VERDE: "bien", AMARILLO: "aviso", ROJO: "mal" };
 const cliente = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
 
 cliente.on("connect", () => {
-  cliente.subscribe([BASE + "gas", BASE + "estado", BASE + "luz"]);
+  cliente.subscribe([BASE + "gas", BASE + "estado", BASE + "luz", BASE + "publico"]);
   poner("con", "Esperando datos...", "aviso");
 });
 
 cliente.on("message", (topico, mensaje) => {
   const valor = mensaje.toString();
+  // El permiso queda guardado en el broker: no indica que la ESP32 este en linea
+  if (topico === BASE + "publico") return aplicarPermiso(valor !== "NO");
   ultimo = Date.now();
   poner("con", "EN LÍNEA", "bien");
   if (topico === BASE + "gas") poner("gas", valor);
@@ -90,12 +128,31 @@ setInterval(() => {
   }
 }, 3000);
 
+function aplicarPermiso(permitido) {
+  publico = permitido;
+  document.querySelectorAll(".botones button").forEach(b => {
+    b.disabled = !permitido;
+    b.style.opacity = permitido ? 1 : 0.4;
+  });
+  poner("msg", permitido ? "Control público habilitado." : "Control público deshabilitado por el administrador.");
+}
+
 function enviar(accion) {
+  if (!publico) return;
   if (!cliente.connected) return poner("msg", "Sin conexión con el broker.");
   cliente.publish(BASE + "comando", accion);
   poner("msg", "Orden enviada.");
 }
+
+// Efectos visuales: el medidor y el semaforo siguen a los textos
+function pintar() {
+  const gas = parseInt(el("gas").textContent) || 0;
+  el("arco").style.strokeDasharray = (245 * Math.min(gas, 4095) / 4095) + " 999";
+  el("arco").style.opacity = gas ? 1 : 0;
+  document.body.dataset.luz = el("luz").textContent;
+}
+["gas", "luz"].forEach(id => new MutationObserver(pintar).observe(el(id), { childList: true }));
+pintar();
 </script>
 </body>
 </html>
-
